@@ -6,6 +6,7 @@ import type {
   ChatPreview,
   Message,
   MessageMedia,
+  UploadedMedia,
   UserPublic,
 } from "./types";
 import type { ClientConfig } from "./config";
@@ -121,20 +122,20 @@ export class HttpClient {
   }
 
   // ========== MEDIA UPLOAD ==========
-  async uploadMedia(chatId: number, formData: FormData): Promise<MessageMedia> {
+  async uploadMedia(chatId: number, formData: FormData): Promise<UploadedMedia> {
     const url = resolveApiUrl(this.config, `/chats/${chatId}/upload`);
     const res = await fetch(url, {
       method: "POST",
       headers: this.authHeader(),
       body: formData as any,
     });
-    const json = (await res.json()) as ApiResponse<MessageMedia>;
+    const json = (await res.json()) as ApiResponse<UploadedMedia>;
     if (json.error) {
       throw new Error(json.error.message || "Upload failed");
     }
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}: ${res.statusText}`);
     }
-    return json.data as MessageMedia;
+    return json.data as UploadedMedia;
   }
 }
