@@ -26,12 +26,16 @@ export interface ChatMember {
   user_id: number;
   role: string;
   custom_nickname: string | null;
+  permissions: number;
   can_send_messages: boolean;
   can_manage_messages: boolean;
   can_manage_members: boolean;
   can_manage_chat: boolean;
   joined_at: string;
   last_read_message_id: number | null;
+  username?: string | null;
+  name?: string | null;
+  avatar_url?: string | null;
 }
 
 export interface Chat {
@@ -103,6 +107,8 @@ export type MessageMedia =
       mime_type: string;
       file_size: number;
       thumbnail_url?: string | null;
+      title?: string | null;
+      artist?: string | null;
     }
   | {
       type: "Voice";
@@ -147,6 +153,7 @@ export type MessageMedia =
     }
   | {
       type: "Poll";
+      id?: number | null;
       question: string;
       options: PollOption[];
       allows_multiple: boolean;
@@ -159,6 +166,15 @@ export type MessageMedia =
       correct_option_indexes?: number[] | null;
       allow_revote: boolean;
     };
+
+export type UploadedMedia = MessageMedia & { upload_id: string };
+export interface MediaRef {
+  type: "Photo" | "Video" | "Document" | "Audio" | "Voice" | "Gif" | "Sticker";
+  upload_id: string;
+  spoiler?: boolean;
+}
+
+export type OutboundMedia = MediaRef | MessageMedia;
 
 export interface PollOption {
   text: string;
@@ -189,9 +205,11 @@ export interface Message {
   chat_id: number;
   sender_id: number;
   reply_to_message_id: number | null;
+  reply_to_message?: Message | null;
   content: string;
   media?: MessageMedia[] | null;
   is_edited: boolean;
+  views_count: number;
   created_at: string;
   edited_at: string | null;
   reactions?: MessageReaction[] | null;
@@ -204,6 +222,7 @@ export interface Message {
   migrate_to_chat_id?: number | null;
   migrate_from_chat_id?: number | null;
   pinned_message?: Message | null;
+  pinned_message_removed?: boolean | null;
 }
 
 export type WsMessageType =
@@ -223,6 +242,9 @@ export type WsMessageType =
   | "mark_all_as_read"
   | "typing"
   | "get_online_list"
+  | "pin_message"
+  | "unpin_message"
+  | "view_message"
   // server -> client
   | "pong"
   | "authenticated"
@@ -230,6 +252,8 @@ export type WsMessageType =
   | "new_message"
   | "message_edited"
   | "message_deleted"
+  | "message_pinned"
+  | "message_unpinned"
   | "reaction_added"
   | "reaction_removed"
   | "user_online"
@@ -239,8 +263,12 @@ export type WsMessageType =
   | "all_messages_read"
   | "poll_created"
   | "poll_voted"
+  | "poll_updated"
   | "poll_closed"
-  | "online_list";
+  | "online_list"
+  | "message_viewed"
+  | "draft_updated"
+  | "draft_deleted";
 
 export interface WsEnvelope<T = any> {
   type: WsMessageType | string;
@@ -253,11 +281,11 @@ export interface WsAuthenticatedData {
 
 export interface WsErrorData {
   message: string;
+  code?: string | null;
+  client_id?: string | null;
 }
 
-export interface WsOnlineListUser {
-  id: number;
-}
+export type WsOnlineListUser = number;
 
 export interface WsOnlineListData {
   users: WsOnlineListUser[];

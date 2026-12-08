@@ -6,6 +6,8 @@ import type {
   ChatPreview,
   Message,
   MessageMedia,
+  OutboundMedia,
+  UploadedMedia,
   WsAuthenticatedData,
   WsEnvelope,
   WsErrorData,
@@ -16,6 +18,16 @@ import type { ClientConfig } from "./config";
 import { resolveWsUrl } from "./config";
 import { HttpClient, type GetMessagesQuery } from "./http";
 import { MessageEntity } from "./entities/MessageEntity";
+
+function toOutboundMedia(media: OutboundMedia): unknown {
+  const uploadId = (media as { upload_id?: string }).upload_id;
+  if (!uploadId) return media;
+  const ref: Record<string, unknown> = { type: media.type, upload_id: uploadId };
+  if (media.type === "Photo") {
+    ref.spoiler = (media as { spoiler?: boolean }).spoiler ?? false;
+  }
+  return ref;
+}
 
 export class PigeonClient extends EventEmitter {
   private readonly config: ClientConfig;
@@ -74,7 +86,7 @@ export class PigeonClient extends EventEmitter {
     return this.http.getMessages(chatId, query);
   }
 
-  async uploadMedia(chatId: number, formData: FormData): Promise<MessageMedia> {
+  async uploadMedia(chatId: number, formData: FormData): Promise<UploadedMedia> {
     return this.http.uploadMedia(chatId, formData);
   }
 
@@ -199,7 +211,7 @@ export class PigeonClient extends EventEmitter {
     chatId: number,
     content: string,
     replyTo?: number | null,
-    media?: MessageMedia[] | null,
+    media?: OutboundMedia[] | null,
   ): Promise<void> {
     await this.sendRaw({
       type: "send_message",
@@ -208,6 +220,7 @@ export class PigeonClient extends EventEmitter {
         content,
         reply_to: replyTo ?? null,
         media: media ?? null,
+        media: media?.map(toOutboundMedia) ?? null,
       },
     });
   }
@@ -262,16 +275,21 @@ export class PigeonClient extends EventEmitter {
   }
 
   async markAsRead(chatId: number, messageId: number): Promise<void> {
+  async pinMessage(chatId: number, messageId: number): Promise<void> {
     await this.sendRaw({
       type: "mark_as_read",
+      type: "pin_message",
       data: { chat_id: chatId, message_id: messageId },
     });
   }
 
   async markAllAsReadWs(chatId: number): Promise<void> {
+  async unpinMessage(chatId: number, messageId: number): Promise<void> {
     await this.sendRaw({
       type: "mark_all_as_read",
       data: { chat_id: chatId },
+      type: "unpin_message",
+      data: { chat_id: chatId, message_id: messageId },
     });
   }
 
@@ -291,6 +309,7 @@ export class PigeonClient extends EventEmitter {
       });
     await this.sendRaw({ type: "get_online_list", data: {} });
     const data = (await waitFor("online_list")) as WsOnlineListData;
+    const data = (await waiting) as WsOnlineListData;
     return data.users || [];
   }
 
